@@ -1,0 +1,370 @@
+name: APK
+on: [push, workflow_dispatch]
+env:
+  TMDB_KEY: ''   # themoviedb.org API anahtarini tirnaklarin arasina yapistir
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v5
+        with: {gradle-version: '8.9'}
+      - name: Kaynak dosyalar
+        run: |
+          mkdir -p app/src/main/java/tv/sade app/src/main/res/drawable
+          echo 'MIID3AIBAzCCA4YGCSqGSIb3DQEHAaCCA3cEggNzMIIDbzCCASYGCSqGSIb3DQEHAaCCARcEggETMIIBDzCCAQsGCyqGSIb3DQEMCgECoIG9MIG6MGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBSj/Fv7a2868h+aD0wXehUQyTNPoQICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEOErM7r+/eeiwWsQdRef8dgEUBxDLJEjisluwdd7mlmvAz+TSzVuvGjv4vZQjUCS2w0YuEAoGVre8C3E7q2JFvsqlcsnBhWQQUMoxEURksKRZCXLVNC6FDRje6XWGcvW0fUOMTwwFwYJKoZIhvcNAQkUMQoeCABzAGEAZABlMCEGCSqGSIb3DQEJFTEUBBJUaW1lIDE3OTgwNTM2MjExNTUwggJBBgkqhkiG9w0BBwagggIyMIICLgIBADCCAicGCSqGSIb3DQEHATBmBgkqhkiG9w0BBQ0wWTA4BgkqhkiG9w0BBQwwKwQUxfWci0DCl+HnPT6D4tYVDaCemrcCAicQAgEgMAwGCCqGSIb3DQIJBQAwHQYJYIZIAWUDBAEqBBAkayv08pXVxhhitHu94vH0gIIBsK7Bxf/CDhZiA/C0bh5nEBBPqRl0pxsuH/+jiJ6i3LpdYcHrne0jPVeSzOj3p/VA85GUyGmPRO2K77/1A/gZw6yUAnAalDYO3dbB6m2sW8B2rKhUoV19rAnLdoXLMHf/Q9xehNm1ExAzUD73cakadGVdlBGvdy6uPhBp1I6lHU8Bt3ljHuvdJLGf2HiA2ysy9l9C2xZLF7EtJj8nAExmXPh2/KXAzQxf8NTOeXIeWWAc+/IB+5TffjJvCNAIA7CMPiqucFqkKTtjN3t3WAkoKv+nY8FLZUc2DugHt4j2GBkUpaxasoe1zCDjzUAK0etsevIlfxqaPOoOEUPuMQg6uQf27OU/UKqhr3Lh0kUFuu0AkZbo79mNP081UI0e4WN/SsxVgilkCkWTGAtOw1ilvXeODNLSl5PGh6SGDeyivaCOKGgnUV8OLFHrCcbUcOtO4rbnlWqqw2pZfRg9uIFi+upP4+C/qfQzcwfm04PhbBBh3YKfuH97eEOWbOTUTmRUfqFknnq4efFH7VcXGrOafDNdkdU7fMXBhax0QdH4IS1bPVtmsdEIuNdV2c2QInh5ezBNMDEwDQYJYIZIAWUDBAIBBQAEIPZpOzy8WNskfbPv/cMdfp2E4WIaMnnzphmih+U3ysKKBBS/YDPvGUhBTPvYYR5osy85xCKfwwICJxA=' | base64 -d > k.p12
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+            namespace 'tv.sade'
+            compileSdk 34
+            defaultConfig { applicationId 'tv.sade.launcher'; minSdk 26; targetSdk 34; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer); versionName '2.0' }
+            signingConfigs { debug { storeFile file('../k.p12'); storeType 'pkcs12'; storePassword 'sadetv'; keyAlias 'sade'; keyPassword 'sadetv' } }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF
+          cat > app/src/main/res/drawable/banner.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+            <solid android:color="#3457D5"/><size android:width="320dp" android:height="180dp"/>
+          </shape>
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-feature android:name="android.software.leanback" android:required="false"/>
+            <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <queries>
+              <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent>
+              <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
+            </queries>
+            <application android:label="Sade TV" android:icon="@drawable/banner" android:banner="@drawable/banner"
+                android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+              <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.HOME"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+                <intent-filter><action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/tv/sade/MainActivity.java <<'EOF'
+          package tv.sade;
+
+          import android.app.*;
+          import android.content.*;
+          import android.content.pm.*;
+          import android.graphics.drawable.*;
+          import android.net.Uri;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.util.LruCache;
+          import java.net.*;
+          import java.util.concurrent.*;
+          import org.json.*;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.*;
+          import android.widget.*;
+          import java.util.*;
+
+          public class MainActivity extends Activity {
+            float d; String sig = ""; TextView hero; SharedPreferences prefs;
+            static final String TMDB = "__TMDB__", IMG = "https://image.tmdb.org/t/p/";
+            static final String[][] PROV = {{"Netflix'te yeni","8","com.netflix.ninja"},
+              {"Prime Video'da yeni","119","com.amazon.amazonvideo.livingroom"},{"Disney+'ta yeni","337","com.disney.disneyplus"}};
+            final ExecutorService io = Executors.newFixedThreadPool(3);
+            final LruCache<String,Bitmap> cache = new LruCache<String,Bitmap>(24 << 20) {
+              protected int sizeOf(String k, Bitmap b) { return b.getByteCount(); } };
+            Map<String,List<String[]>> releases = new HashMap<>();
+            ImageView backdrop; TextView info, weather; LinearLayout feed; ScrollView scroll; View home;
+            String weatherText = ""; long wAt, rAt;
+
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              d = getResources().getDisplayMetrics().density;
+              prefs = getSharedPreferences("sade", 0);
+              getWindow().setBackgroundDrawable(new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[]{0xFF22315C, 0xFF0A0D18, 0xFF000000}));
+            }
+            protected void onResume() { super.onResume(); render(false); refresh(); }
+            protected void onNewIntent(Intent i) { super.onNewIntent(i); if (scroll != null) scroll.smoothScrollTo(0, 0); if (home != null) home.requestFocus(); }
+            public void onBackPressed() {}
+
+            int dp(int v) { return (int) (v * d); }
+
+            TextView text(String s, int size) {
+              TextView t = new TextView(this);
+              t.setText(s); t.setTextSize(size); t.setTextColor(0xFFFFFFFF);
+              return t;
+            }
+            List<String> favs() {
+              String s = prefs.getString("fav", "");
+              return s.isEmpty() ? new ArrayList<String>() : new ArrayList<>(Arrays.asList(s.split(",")));
+            }
+
+            void render(boolean force) {
+              PackageManager pm = getPackageManager();
+              Map<String, ResolveInfo> apps = new HashMap<>();
+              for (String cat : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER})
+                for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0))
+                  if (!r.activityInfo.packageName.equals(getPackageName()))
+                    apps.putIfAbsent(r.activityInfo.packageName, r);
+              String now = new TreeSet<>(apps.keySet()).toString();
+              if (!force && now.equals(sig)) return;
+              sig = now;
+
+              LinearLayout root = new LinearLayout(this);
+              root.setOrientation(LinearLayout.VERTICAL);
+              root.setPadding(dp(48), dp(27), dp(48), dp(40));
+              root.setClipChildren(false); root.setClipToPadding(false);
+
+              LinearLayout top = new LinearLayout(this);
+              LinearLayout clock = new LinearLayout(this);
+              clock.setOrientation(LinearLayout.VERTICAL);
+              TextClock time = new TextClock(this);
+              time.setFormat24Hour("HH:mm"); time.setFormat12Hour("HH:mm");
+              time.setTextSize(48); time.setTextColor(0xFFFFFFFF);
+              TextClock date = new TextClock(this);
+              date.setFormat24Hour("d MMMM EEEE"); date.setFormat12Hour("d MMMM EEEE");
+              date.setTextColor(0xB3FFFFFF);
+              clock.addView(time); clock.addView(date);
+              top.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
+              weather = text(weatherText, 18); weather.setPadding(0, dp(10), dp(12), 0); top.addView(weather);
+            View city = pill("Şehir", "");
+            city.setOnClickListener(v -> {
+              EditText e = new EditText(this); e.setSingleLine();
+              new AlertDialog.Builder(this).setTitle("Şehir").setView(e).setPositiveButton("Kaydet", (x, i) -> {
+                prefs.edit().putString("city", e.getText().toString().trim()).apply(); wAt = 0; refresh(); }).show();
+            });
+            top.addView(city);
+              top.addView(pill("Wi-Fi", Settings.ACTION_WIFI_SETTINGS));
+              top.addView(pill("Ayarlar", Settings.ACTION_SETTINGS));
+              root.addView(top);
+
+              hero = text("", 34);
+              hero.setPadding(0, dp(36), 0, dp(8)); hero.setSingleLine();
+              root.addView(hero);
+              info = text("", 14); info.setLines(2); info.setMaxWidth(dp(520));
+              info.setEllipsize(android.text.TextUtils.TruncateAt.END); root.addView(info);
+
+              List<ResolveInfo> fav = new ArrayList<>();
+              for (String p : favs()) if (apps.containsKey(p)) fav.add(apps.get(p));
+              List<ResolveInfo> rest = new ArrayList<>(apps.values());
+              rest.removeAll(fav);
+              rest.sort((x, y) -> x.loadLabel(pm).toString().compareToIgnoreCase(y.loadLabel(pm).toString()));
+              View first = section(root, "Favoriler", fav);
+              View other = section(root, "Uygulamalar", rest);
+              feed = new LinearLayout(this); feed.setOrientation(LinearLayout.VERTICAL); feed.setClipChildren(false);
+              root.addView(feed); fill();
+
+              scroll = new ScrollView(this);
+              scroll.addView(root);
+              FrameLayout frame = new FrameLayout(this);
+            backdrop = new ImageView(this); backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            View shade = new View(this);
+            shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x55000000, 0xCC000000, 0xFF000000}));
+            frame.addView(backdrop); frame.addView(shade); frame.addView(scroll);
+            setContentView(frame);
+              if (first == null) first = other;
+              home = first; if (first != null) first.requestFocus();
+            }
+
+            View section(LinearLayout root, String title, List<ResolveInfo> list) {
+              if (list.isEmpty()) return null;
+              TextView h = text(title, 18);
+              h.setPadding(dp(8), dp(14), 0, dp(4));
+              root.addView(h);
+              GridLayout grid = new GridLayout(this);
+              grid.setColumnCount(5); grid.setClipChildren(false); grid.setClipToPadding(false);
+              int w = (getResources().getDisplayMetrics().widthPixels - dp(96)) / 5 - dp(16);
+              for (ResolveInfo r : list) {
+                GridLayout.LayoutParams p = new GridLayout.LayoutParams();
+                p.width = w; p.height = w * 9 / 16;
+                p.setMargins(dp(8), dp(8), dp(8), dp(8));
+                grid.addView(card(r), p);
+              }
+              root.addView(grid);
+              return grid.getChildAt(0);
+            }
+
+            View card(ResolveInfo r) {
+              PackageManager pm = getPackageManager();
+              ActivityInfo a = r.activityInfo;
+              String name = r.loadLabel(pm).toString();
+              LinearLayout c = new LinearLayout(this);
+              c.setGravity(Gravity.CENTER);
+              GradientDrawable bg = new GradientDrawable();
+              bg.setColor(0xFF2A3142); bg.setCornerRadius(dp(10));
+              c.setBackground(bg); c.setClipToOutline(true);
+              ImageView img = new ImageView(this);
+              Drawable banner = a.loadBanner(pm);
+              if (banner != null) {
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                img.setImageDrawable(banner);
+                c.addView(img, new LinearLayout.LayoutParams(-1, -1));
+              } else {
+                img.setImageDrawable(r.loadIcon(pm));
+                c.addView(img, new LinearLayout.LayoutParams(dp(36), dp(36)));
+                TextView t = text(name, 13);
+                t.setSingleLine(); t.setPadding(dp(8), 0, dp(4), 0);
+                c.addView(t);
+              }
+              c.setFocusable(true); c.setContentDescription(name);
+              c.setOnFocusChangeListener((v, f) -> {
+                v.animate().scaleX(f ? 1.13f : 1f).scaleY(f ? 1.13f : 1f)
+                  .translationZ(f ? dp(14) : 0).setDuration(140).start();
+                if (f) show(name, "", null);
+              });
+              c.setOnClickListener(v -> open(new Intent(Intent.ACTION_MAIN)
+                .setClassName(a.packageName, a.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)));
+              c.setOnLongClickListener(v -> { menu(a.packageName, name); return true; });
+              return c;
+            }
+
+            void menu(String pkg, String name) {
+              List<String> f = favs();
+              String[] items = {f.contains(pkg) ? "Favorilerden çıkar" : "Favorilere ekle", "Bilgi / kaldır"};
+              new AlertDialog.Builder(this).setTitle(name).setItems(items, (x, i) -> {
+                if (i == 1) {
+                  open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+                  return;
+                }
+                if (!f.remove(pkg)) f.add(pkg);
+                prefs.edit().putString("fav", String.join(",", f)).apply();
+                render(true);
+              }).show();
+            }
+
+            View pill(String label, String action) {
+              TextView t = text(label, 15);
+              GradientDrawable bg = new GradientDrawable();
+              bg.setColor(0x26FFFFFF); bg.setCornerRadius(dp(30));
+              t.setBackground(bg); t.setPadding(dp(20), dp(10), dp(20), dp(10));
+              t.setFocusable(true);
+              t.setOnFocusChangeListener((v, f) -> {
+                bg.setColor(f ? 0xFFFFFFFF : 0x26FFFFFF);
+                t.setTextColor(f ? 0xFF000000 : 0xFFFFFFFF);
+              });
+              t.setOnClickListener(v -> open(new Intent(action)));
+              LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+              p.setMarginStart(dp(12));
+              t.setLayoutParams(p);
+              return t;
+            }
+
+            void show(String title, String about, String url) {
+              hero.setText(title); info.setText(about);
+              if (url == null) { backdrop.setTag(null); backdrop.setImageDrawable(null); } else image(backdrop, url);
+            }
+            void image(ImageView v, String url) {
+              v.setTag(url);
+              Bitmap old = cache.get(url);
+              if (old != null) { v.setImageBitmap(old); return; }
+              v.setImageDrawable(null);
+              io.execute(() -> { try {
+                BitmapFactory.Options o = new BitmapFactory.Options(); o.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap bm = BitmapFactory.decodeStream(new URL(url).openStream(), null, o);
+                if (bm == null) return;
+                cache.put(url, bm);
+                runOnUiThread(() -> { if (url.equals(v.getTag())) v.setImageBitmap(bm); });
+              } catch (Exception e) {} });
+            }
+            JSONObject get(String url) throws Exception {
+              HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+              c.setConnectTimeout(8000); c.setReadTimeout(8000);
+              try (Scanner s = new Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A")) { return new JSONObject(s.next()); }
+            }
+            void refresh() {
+              long now = System.currentTimeMillis();
+              if (now - wAt > 1800000) { wAt = now; io.execute(this::loadWeather); }
+              if (!TMDB.isEmpty() && now - rAt > 10800000) { rAt = now; io.execute(this::loadReleases); }
+            }
+            void loadWeather() {
+              try {
+                JSONObject g = get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&name=" + Uri.encode(prefs.getString("city", "İstanbul"))).getJSONArray("results").getJSONObject(0);
+                JSONObject c = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude=" + g.getDouble("latitude") + "&longitude=" + g.getDouble("longitude")).getJSONObject("current");
+                int k = c.getInt("weather_code");
+                String sky = k == 0 ? "Açık" : k < 4 ? "Bulutlu" : k < 50 ? "Sisli" : k < 70 ? "Yağmurlu" : k < 80 ? "Karlı" : k < 85 ? "Sağanak" : k < 95 ? "Karlı" : "Fırtınalı";
+                weatherText = g.getString("name") + "  " + Math.round(c.getDouble("temperature_2m")) + "°  " + sky;
+                runOnUiThread(() -> { if (weather != null) weather.setText(weatherText); });
+              } catch (Exception e) { wAt = 0; }
+            }
+            void loadReleases() {
+              String today = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+              String[] kind = {"movie", "tv"}, date = {"primary_release_date", "first_air_date"};
+              Map<String,List<String[]>> out = new HashMap<>();
+              try {
+                for (String[] p : PROV) {
+                  JSONArray[] a = new JSONArray[2];
+                  for (int i = 0; i < 2; i++) a[i] = get("https://api.themoviedb.org/3/discover/" + kind[i] + "?api_key=" + TMDB
+                    + "&language=tr-TR&watch_region=TR&vote_count.gte=5&with_watch_providers=" + p[1]
+                    + "&sort_by=" + date[i] + ".desc&" + date[i] + ".lte=" + today).getJSONArray("results");
+                  List<String[]> list = new ArrayList<>();
+                  for (int n = 0; n < 8; n++) for (JSONArray x : a) {
+                    JSONObject o = x.optJSONObject(n);
+                    if (o != null && !o.isNull("backdrop_path"))
+                      list.add(new String[]{o.optString("title", o.optString("name")), o.optString("overview"), o.getString("backdrop_path")});
+                  }
+                  out.put(p[0], list);
+                }
+                runOnUiThread(() -> { releases = out; fill(); });
+              } catch (Exception e) { rAt = 0; }
+            }
+            void fill() {
+              if (feed == null) return;
+              feed.removeAllViews();
+              int w = (getResources().getDisplayMetrics().widthPixels - dp(96)) / 5 - dp(16);
+              for (String[] p : PROV) {
+                List<String[]> list = releases.get(p[0]);
+                if (list == null || list.isEmpty()) continue;
+                TextView h = text(p[0], 18); h.setPadding(dp(8), dp(14), 0, 0); feed.addView(h);
+                LinearLayout row = new LinearLayout(this); row.setClipChildren(false); row.setPadding(0, dp(12), 0, dp(12));
+                for (String[] m : list) {
+                  ImageView v = new ImageView(this); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                  GradientDrawable bg = new GradientDrawable(); bg.setColor(0xFF2A3142); bg.setCornerRadius(dp(10));
+                  v.setBackground(bg); v.setClipToOutline(true); v.setFocusable(true); v.setContentDescription(m[0]);
+                  image(v, IMG + "w500" + m[2]);
+                  v.setOnFocusChangeListener((x, f) -> {
+                    x.animate().scaleX(f ? 1.13f : 1f).scaleY(f ? 1.13f : 1f).translationZ(f ? dp(14) : 0).setDuration(140).start();
+                    if (f) show(m[0], m[1], IMG + "w1280" + m[2]);
+                  });
+                  v.setOnClickListener(x -> trailer(m[0]));
+                  v.setOnLongClickListener(x -> {
+                    Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(p[2]);
+                    if (i != null) open(i); else Toast.makeText(this, "Uygulama yüklü değil", Toast.LENGTH_SHORT).show();
+                    return true;
+                  });
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, w * 9 / 16);
+                  lp.setMargins(dp(8), 0, dp(8), 0); row.addView(v, lp);
+                }
+                HorizontalScrollView hs = new HorizontalScrollView(this);
+                hs.setClipChildren(false); hs.setHorizontalScrollBarEnabled(false); hs.addView(row); feed.addView(hs);
+              }
+              if (feed.getChildCount() > 0) feed.addView(text("Veri: TMDB ve JustWatch", 11));
+            }
+            void trailer(String title) {
+              String q = title + " fragman";
+              try { startActivity(new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube.tv").putExtra("query", q)); }
+              catch (Exception e) { open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)))); }
+            }
+
+            void open(Intent i) {
+              try { startActivity(i); }
+              catch (Exception e) { Toast.makeText(this, "Açılamadı", Toast.LENGTH_SHORT).show(); }
+            }
+          }
+          EOF
+      - run: sed -i "s/__TMDB__/$TMDB_KEY/" app/src/main/java/tv/sade/MainActivity.java
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v6
+        with:
+          name: SadeTV
+          path: app/build/outputs/apk/debug/app-debug.apk
